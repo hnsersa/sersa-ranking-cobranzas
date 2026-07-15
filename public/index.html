@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ranking de Cobranzas</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js"></script>
+<style>
+:root{color-scheme:light;--org:#E8721C;--ink:#1f2430;--mut:#6b7280;--bg:#f4f5f7;--card:#fff;--line:#e6e8ec;
+ --verde:#2e9c5a;--amar:#e0b000;--naranja:#e8721c;--rojo:#d23f3f;--azul:#3b6fb0;--lav:#8a8ad6;}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:13.5px}
+.wrap{padding:14px 16px 40px;max-width:1320px;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+h1{font-size:18px;margin:0;font-weight:800}
+.sub{color:var(--mut);font-size:12px;margin:2px 0 12px}
+button.reload{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 12px;font-size:12.5px;cursor:pointer;font-weight:600}
+button.reload:hover{background:#faf6f1}
+.filters{display:flex;flex-wrap:wrap;gap:9px;align-items:flex-end;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px}
+.fg{display:flex;flex-direction:column;gap:3px}
+.fg label{font-size:10.5px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.03em}
+select,input[type=text]{border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:12.5px;background:#fff;color:var(--ink);min-width:110px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px;margin-bottom:10px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;position:relative;overflow:hidden}
+.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--org)}
+.kpi.red::before{background:var(--rojo)}.kpi.amber::before{background:var(--amar)}.kpi.blue::before{background:var(--azul)}.kpi.green::before{background:var(--verde)}
+.kpi .lab{font-size:10.5px;color:var(--mut);font-weight:700;text-transform:uppercase}
+.kpi .val{font-size:20px;font-weight:800;margin-top:3px;line-height:1.1}
+.kpi .note{font-size:10.5px;color:var(--mut);margin-top:2px}
+.kpi3{display:flex;gap:16px;margin-top:2px}
+.kpi3 .u{flex:1}.kpi3 .u .v{font-size:19px;font-weight:800}.kpi3 .u .l{font-size:10px;color:var(--mut);font-weight:700}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+@media(max-width:980px){.grid3,.grid2{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.panel h2{font-size:12.5px;margin:0 0 8px;font-weight:800}
+.panel .cap{font-size:10.5px;color:var(--mut);margin:-5px 0 8px}
+.chartbox{position:relative;height:230px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{padding:5px 7px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--mut);font-size:10px;text-transform:uppercase;font-weight:700;cursor:pointer;position:sticky;top:0;background:var(--card)}
+th.l,td.l{text-align:left}
+tbody tr:hover{background:#faf6f1}
+tr.tot td{font-weight:800;border-top:2px solid var(--line);background:#fafafa}
+.tblwrap{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.tblwrap.big{max-height:520px}
+.badge{display:inline-block;padding:1px 7px;border-radius:20px;font-size:10.5px;font-weight:700;color:#fff}
+.b-azul{background:var(--azul)}
+.pill{font-size:10.5px;padding:1px 6px;border-radius:6px;background:#eef0f2;color:var(--mut);font-weight:700}
+.loading{padding:50px;text-align:center;color:var(--mut)}
+.err{background:#fdeeee;border:1px solid #f3caca;color:#a12a2a;padding:12px;border-radius:8px;margin:8px 0;font-size:12.5px}
+.pending{background:#fff8ef;border:1px dashed #e6c9a3;color:#8a5a1c;padding:16px;border-radius:8px;font-size:12px;text-align:center}
+.foot{color:var(--mut);font-size:11px;margin-top:12px;line-height:1.6}
+.bar-row{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:11.5px}
+.bar-lab{width:150px;text-align:right;font-weight:600}
+.bar-track{flex:1;background:#eef0f2;border-radius:5px;height:20px;overflow:hidden}
+.bar-fill{height:100%;border-radius:5px}
+.bar-val{width:92px;font-size:11px;color:var(--mut);font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><h1>Ranking de Cobranzas</h1><button class="reload" onclick="load()">↻ Recargar</button></div>
+  <div class="sub">SERSA S.A.E.C.A. · Salud y riesgo de cartera — datos en vivo <span id="asof"></span></div>
+
+  <div class="filters" id="filters" style="display:none">
+    <div class="fg"><label>En juicio</label><select id="fJuicio"><option value="">Todos</option><option value="S">Sí</option><option value="N">No</option></select></div>
+    <div class="fg"><label>Tramo</label><select id="fTramo"></select></div>
+    <div class="fg"><label>Buscar cuenta / CI / cliente</label><input type="text" id="fSearch" placeholder="Nº cuenta, CI o nombre"></div>
+    <div class="fg"><label>&nbsp;</label><span class="pill" id="tcount"></span></div>
+  </div>
+
+  <div id="content"><div class="loading">Cargando cartera…</div></div>
+
+  <div class="foot" id="foot" style="display:none">
+    <b>Mora Operativa</b> = (capital + interés vencidos) ÷ (saldo capital + interés vencido). <b>Tramo</b> por días desde la cuota vencida más antigua.
+    <b>Mora Contable</b>: tramos 2–6 calzan exacto; Vigente y Judicial son aproximados. <b>Categoría de pago</b> = cobrado ÷ cuota promedio. Alcance: préstamos no cancelados.
+  </div>
+</div>
+
+<script>
+const money=n=>{if(n==null||isNaN(n))return"—";const s=Math.round(Math.abs(n));let o;
+ if(s>=1e9)o=(n/1e9).toLocaleString('es-PY',{maximumFractionDigits:2})+" mil M";
+ else if(s>=1e6)o=(n/1e6).toLocaleString('es-PY',{maximumFractionDigits:1})+" M";
+ else o=Math.round(n).toLocaleString('es-PY');return"Gs. "+o;};
+const full=n=>n==null?"—":Math.round(n).toLocaleString('es-PY');
+const pct=(n,d=1)=>n==null||isNaN(n)?"—":n.toLocaleString('es-PY',{minimumFractionDigits:d,maximumFractionDigits:d})+"%";
+const num=n=>n==null?"—":Math.round(n).toLocaleString('es-PY');
+
+const TRAMO_ORDER=['0','1','2','3','4','5','6','7','8','9','10','12','14','16','18','20','22','24'];
+function tramoOf(d){d=+d||0;
+ if(d<=0)return'0';if(d<31)return'1';if(d<61)return'2';if(d<91)return'3';if(d<121)return'4';if(d<151)return'5';
+ if(d<181)return'6';if(d<211)return'7';if(d<241)return'8';if(d<271)return'9';if(d<331)return'10';if(d<391)return'12';
+ if(d<451)return'14';if(d<511)return'16';if(d<571)return'18';if(d<631)return'20';if(d<701)return'22';return'24';}
+function catPago(r){if(r==null||r===0)return'1 · Sin pago';if(r<0.5)return'2 · Menos del 50%';if(r<1)return'3 · Entre 50% y 100%';return'4 · Paga cuota completa';}
+const CAT_ORDER=['4 · Paga cuota completa','3 · Entre 50% y 100%','2 · Menos del 50%','1 · Sin pago'];
+
+let RAW=[], CONT=[], sortKey='cap_venc', sortDir=-1, chTramo;
+
+async function q(ep){const r=await fetch('/api/'+ep);if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.detalle||e.error||('HTTP '+r.status));}return r.json();}
+
+async function load(){
+ document.getElementById('content').innerHTML='<div class="loading">Cargando cartera…</div>';
+ try{
+  const [m,c]=await Promise.all([q('ranking'),q('contable')]);
+  RAW=m.map(x=>{const o={cuenta:String(x.cuenta),nombre:(x.nombre||'—').trim(),ci:x.ci||'—',juicio:x.juicio,estado:x.estado,
+    can_cuotas:+x.can_cuotas||0,dias:+x.dias||0,saldo_cap:+x.saldo_cap||0,cap_venc:+x.cap_venc||0,int_venc:+x.int_venc||0,
+    cuotas_venc:+x.cuotas_venc||0,credito_total:+x.credito_total||0,cargos:+x.cargos||0,
+    valor_inmueble:x.valor_inmueble==null?null:+x.valor_inmueble,pagado_mes:+x.pagado_mes||0,pago6m:+x.pago6m||0};
+    o.tramo=tramoOf(o.dias);o.vencido=o.cap_venc+o.int_venc;o.prom=o.can_cuotas>0?o.credito_total/o.can_cuotas:0;
+    o.catMes=catPago(o.prom>0?o.pagado_mes/o.prom:null);o.cat6=catPago(o.prom>0?o.pago6m/o.prom:null);return o;});
+  CONT=c.map(x=>({tramo:x.tramo_c||x.tramo,cartera:+x.cartera||0}));
+  buildFilters();render();
+ }catch(e){document.getElementById('content').innerHTML='<div class="err">No pude cargar la cartera: '+(e&&e.message?e.message:e)+'<br><small>Revisá que el servidor esté corriendo y que el .env tenga los datos de la base.</small></div>';}
+}
+
+function buildFilters(){
+ const fT=document.getElementById('fTramo');
+ fT.innerHTML='<option value="">Todos</option>'+TRAMO_ORDER.map(t=>`<option>${t}</option>`).join('');
+ document.getElementById('filters').style.display='flex';
+ document.getElementById('foot').style.display='block';
+ ['fJuicio','fTramo'].forEach(id=>document.getElementById(id).onchange=render);
+ document.getElementById('fSearch').oninput=render;
+ document.getElementById('asof').textContent='· al '+new Date().toLocaleDateString('es-PY');
+}
+function filtered(){
+ const j=document.getElementById('fJuicio').value,t=document.getElementById('fTramo').value,s=document.getElementById('fSearch').value.trim().toLowerCase();
+ return RAW.filter(r=>(!j||r.juicio===j)&&(!t||r.tramo===t)&&(!s||r.nombre.toLowerCase().includes(s)||String(r.ci).includes(s)||r.cuenta.includes(s)));
+}
+
+function render(){
+ const D=filtered();const sum=k=>D.reduce((a,r)=>a+(r[k]||0),0);
+ const capV=sum('cap_venc'),intV=sum('int_venc'),vencido=capV+intV,saldoCap=sum('saldo_cap'),
+   credito=saldoCap+intV,cargos=sum('cargos'),venCargos=credito+cargos,clientes=new Set(D.map(r=>r.ci)).size;
+ const moraOp=100*vencido/(credito||1),pctVenc=100*vencido/(sum('credito_total')||1);
+ const contTot=CONT.reduce((a,r)=>a+r.cartera,0);
+ const moraNum=CONT.filter(r=>/^[23456]/.test(r.tramo)&&r.tramo!=='1. Tramo 1 (Vigente)').reduce((a,r)=>a+r.cartera,0);
+ const moraCont=100*moraNum/(contTot||1);
+ document.getElementById('content').innerHTML=`
+ <div class="kpis">
+   <div class="kpi"><div class="lab">Total Clientes y Cuentas</div>
+     <div class="kpi3"><div class="u"><div class="v">${num(clientes)}</div><div class="l">Clientes</div></div>
+       <div class="u"><div class="v">${num(D.length)}</div><div class="l">Cuentas</div></div>
+       <div class="u"><div class="v">${pct(100*D.length/(RAW.length||1),0)}</div><div class="l">% Cuentas</div></div></div></div>
+   <div class="kpi red"><div class="lab">Monto Total Vencido</div><div class="val">${money(vencido)}</div><div class="note">${pct(pctVenc)} sobre crédito · Cap+Int Vencido</div></div>
+   <div class="kpi"><div class="lab">Monto Total de Créditos</div><div class="val">${money(credito)}</div><div class="note">Saldo Capital + Interés Vencido</div></div>
+   <div class="kpi"><div class="lab">Monto Vencido + Cargos</div><div class="val">${money(venCargos)}</div><div class="note">Saldo + Int. Vencido + Cargos</div></div>
+ </div>
+ <div class="kpis">
+   <div class="kpi amber"><div class="lab">Mora Operativa · Índice de Morosidad</div><div class="val">${pct(moraOp,2)}</div><div class="note">Cap+Int Vencido / Saldo Cap+Int Venc</div></div>
+   <div class="kpi amber"><div class="lab">Mora Contable · Índice</div><div class="val">${pct(moraCont,2)}</div><div class="note">tramos mora / cartera neta contable</div></div>
+   <div class="kpi blue"><div class="lab">Cartera Neta Contable</div><div class="val">${money(contTot)}</div><div class="note">total cartera (todos los tramos)</div></div>
+ </div>
+ <div class="grid2">
+   <div class="panel"><h2>Detalle de Mora Operativa</h2><div class="tblwrap"><table id="tOp"><thead><tr><th class="l">Tramo</th><th>Capital + Interés Vencido</th><th>% Por Tramo</th><th>Cuentas</th></tr></thead><tbody></tbody></table></div></div>
+   <div class="panel"><h2>Detalle de Mora Contable <span class="pill">cartera total</span></h2><div class="tblwrap"><table id="tCont"><thead><tr><th class="l">Tramo Contable</th><th>Cartera Neta Contable</th><th>% por Tramo</th></tr></thead><tbody></tbody></table></div></div>
+ </div>
+ <div class="grid3">
+   <div class="panel"><h2>Categoría de Pago (6 Meses)</h2><div class="cap">Tipos de pago que hace el cliente</div><div id="cat6"></div></div>
+   <div class="panel"><h2>Categoría de Pago (Mes)</h2><div class="cap">Comportamiento del mes en curso</div><div id="catMes"></div></div>
+   <div class="panel"><h2>Etiqueta Estado de Cobranzas</h2><div class="cap">Etiqueta comercial (Bitrix)</div>
+     <div class="pending">Requiere permiso de lectura a Bitrix (campo Etiqueta de Cobranzas), hoy no habilitado. Se agrega cuando TI habilite el acceso.</div></div>
+ </div>
+ <div class="panel"><h2>Vencido por tramo</h2><div class="chartbox"><canvas id="chT"></canvas></div></div>
+ <div class="panel" style="margin-top:12px"><h2>Detalle por cliente <span class="pill">clic en columna para ordenar</span></h2>
+   <div class="tblwrap big"><table id="tCli"><thead><tr>
+     <th class="l" data-k="nombre">Cliente</th><th data-k="ci">CI</th><th data-k="cuenta">Cuenta</th>
+     <th data-k="tramo">Tramo</th><th data-k="dias">Días atr.</th><th data-k="cuotas_venc">Cuo.venc</th>
+     <th data-k="saldo_cap">Saldo capital</th><th data-k="vencido">Vencido</th><th data-k="cargos">Cargos</th>
+     <th data-k="valor_inmueble">Valor inmueble</th></tr></thead><tbody></tbody></table></div></div>`;
+ document.getElementById('tcount').textContent=num(D.length)+' de '+num(RAW.length)+' cuentas';
+ drawOp(D);drawCont();drawCat('cat6','cat6',D);drawCat('catMes','catMes',D);drawTramoChart(D);drawCli(D);
+ document.querySelectorAll('#tCli th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(sortKey===k)sortDir*=-1;else{sortKey=k;sortDir=(k==='nombre'||k==='tramo'||k==='cuenta')?1:-1;}drawCli(filtered());});
+}
+
+function drawOp(D){
+ const g={};TRAMO_ORDER.forEach(t=>g[t]={v:0,c:0});D.forEach(r=>{g[r.tramo].v+=r.vencido;g[r.tramo].c++;});
+ const tot=D.reduce((a,r)=>a+r.vencido,0)||1;
+ const rows=TRAMO_ORDER.filter(t=>g[t].c>0).map(t=>({t,v:g[t].v,p:100*g[t].v/tot,c:g[t].c}));
+ document.querySelector('#tOp tbody').innerHTML=rows.map(r=>`<tr><td class="l"><span class="pill">${r.t}</span></td><td>${full(r.v)}</td><td>${pct(r.p,2)}</td><td>${num(r.c)}</td></tr>`).join('')
+   +`<tr class="tot"><td class="l">Total</td><td>${full(tot)}</td><td>100,00%</td><td>${num(D.length)}</td></tr>`;
+}
+function drawCont(){
+ const tot=CONT.reduce((a,r)=>a+r.cartera,0)||1;
+ document.querySelector('#tCont tbody').innerHTML=CONT.map(r=>`<tr><td class="l">${r.tramo}</td><td>${full(r.cartera)}</td><td>${pct(100*r.cartera/tot,2)}</td></tr>`).join('')
+   +`<tr class="tot"><td class="l">Total</td><td>${full(tot)}</td><td>100,00%</td></tr>`;
+}
+function drawCat(id,key,D){
+ const g={};CAT_ORDER.forEach(k=>g[k]=0);D.forEach(r=>g[r[key]]++);
+ const tot=D.length||1,max=Math.max(...CAT_ORDER.map(k=>g[k]))||1;
+ const col={'4 · Paga cuota completa':'#2e9c5a','3 · Entre 50% y 100%':'#8a8ad6','2 · Menos del 50%':'#e0b000','1 · Sin pago':'#d23f3f'};
+ document.getElementById(id).innerHTML=CAT_ORDER.map(k=>`<div class="bar-row"><div class="bar-lab">${k}</div>
+   <div class="bar-track"><div class="bar-fill" style="width:${100*g[k]/max}%;background:${col[k]}"></div></div>
+   <div class="bar-val">${pct(100*g[k]/tot)} · ${num(g[k])}</div></div>`).join('');
+}
+function drawTramoChart(D){
+ const g={};TRAMO_ORDER.forEach(t=>g[t]={v:0,c:0});D.forEach(r=>{g[r.tramo].v+=r.vencido;g[r.tramo].c++;});
+ const labels=TRAMO_ORDER.filter(t=>g[t].c>0);
+ if(chTramo)chTramo.destroy();
+ chTramo=new Chart(document.getElementById('chT'),{data:{labels,datasets:[
+   {type:'bar',label:'Vencido (Gs.)',data:labels.map(t=>g[t].v),backgroundColor:'#E8721C',yAxisID:'y',order:2},
+   {type:'line',label:'Cuentas',data:labels.map(t=>g[t].c),borderColor:'#3b6fb0',backgroundColor:'#3b6fb0',yAxisID:'y1',order:1,tension:.3,pointRadius:3}]},
+   options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{boxWidth:12,font:{size:11}}},
+     tooltip:{callbacks:{label:c=>c.dataset.yAxisID==='y'?' '+money(c.parsed.y):' '+c.parsed.y+' cuentas'}}},
+     scales:{y:{position:'left',ticks:{callback:v=>money(v),font:{size:9}}},y1:{position:'right',grid:{drawOnChartArea:false},ticks:{font:{size:9}}},x:{ticks:{font:{size:10}}}}}});
+}
+function drawCli(D){
+ const kv=r=>r[sortKey];
+ const S=[...D].sort((a,b)=>{let x=kv(a),y=kv(b);if(typeof x==='string'){x=x.toLowerCase();y=(y||'').toLowerCase();return x<y?-sortDir:x>y?sortDir:0;}return((x||0)-(y||0))*sortDir;});
+ document.querySelector('#tCli tbody').innerHTML=S.slice(0,600).map(r=>`<tr>
+   <td class="l" title="${r.nombre}">${r.nombre.length>26?r.nombre.slice(0,26)+'…':r.nombre}</td>
+   <td>${(+String(r.ci).replace(/\D/g,'')||0).toLocaleString('es-PY')}</td><td>${r.cuenta}</td>
+   <td><span class="pill">${r.tramo}</span></td><td>${num(r.dias)}</td>
+   <td>${r.juicio==='S'?'<span class="badge b-azul">J</span> ':''}${num(r.cuotas_venc)}</td>
+   <td>${money(r.saldo_cap)}</td><td>${money(r.vencido)}</td><td>${money(r.cargos)}</td>
+   <td>${r.valor_inmueble?money(r.valor_inmueble):'—'}</td></tr>`).join('')
+   ||'<tr><td colspan="10" style="text-align:center;padding:20px;color:#6b7280">Sin cuentas con estos filtros.</td></tr>';
+}
+load();
+</script>
+</body>
+</html>
